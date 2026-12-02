@@ -10,14 +10,4 @@ jobs:
     if: github.repository_owner == 'microsoft' && github.actor == 'dependabot[bot]'
     runs-on: ubuntu-latest
     steps:
-      - name: Dependabot metadata
-        id: metadata
-        uses: dependabot/fetch-metadata@25dd0e34f4fe68f24cc83900b1fe3fe149efef98 # v3
-        with:
-          github-token: '${{ secrets.GITHUB_TOKEN }}'
-      - name: Enable auto-merge for Dependabot PRs
-        if: contains(steps.metadata.outputs.update-type, 'version-update')
-        run: gh pr merge --auto --squash "$PR_URL"
-        env:
-          PR_URL: ${{github.event.pull_request.html_url}}
-          GH_TOKEN: ${{secrets.GITHUB_TOKEN}}
+      - uses: microsoft/vscode-python-ci/actions/dependabot-auto-merge@cfff6424a0001192fc16827b7ba51c71eb47d795
