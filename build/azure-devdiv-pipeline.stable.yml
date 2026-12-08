@@ -1,4 +1,6 @@
 name: Publish Release
+# release/0.0.0 is a reserved test branch: builds from it are stamped as
+# version 0.0.0 and never wait for validation, sign, tag, or publish.
 trigger:
   branches:
     include:
@@ -8,9 +10,10 @@ pr: none
 resources:
   repositories:
     - repository: templates
-      type: git
-      name: DevDiv/Pylance-Eng
+      type: github
+      name: microsoft/pylance-eng
       ref: refs/heads/main
+      endpoint: Github-Pylance
     - repository: translations
       type: github
       name: microsoft/vscode-python-extensions-loc
@@ -19,18 +22,16 @@ resources:
       endpoint: Github-Pylance
     - repository: localizationTools
       type: github
-      name: microsoft/vscode-common-python-lsp
-      ref: d1877b84bb10ff7caa6bd12ab4e75498ba760790
+      name: microsoft/vscode-python-ci
+      ref: f078b68e968b56e0a22d6cf803bb241a6b094994
       endpoint: Github-Pylance
 variables:
   - name: TeamName
     value: VSCode-mypy
   - name: VsixName
     value: mypy.vsix
-  - name: NPM_CONFIG_REGISTRY
-    value: 'https://packagefeedproxy.microsoft.io/npm/'
-  - name: PIP_PROXY_INDEX_URL
-    value: 'https://packagefeedproxy.microsoft.io/pypi/simple/'
+  - name: AZURE_ARTIFACTS_FEED
+    value: 'https://devdiv.pkgs.visualstudio.com/DevDiv/_packaging/Pylance_PublicPackages/npm/registry/'
 
 parameters:
   - name: publishExtension
@@ -43,28 +44,24 @@ parameters:
     default:
       - script: git submodule update --init --recursive
         displayName: Checkout submodules
-      - script: npm run ci:msft
+      - script: npm ci
         displayName: Install NPM dependencies
 
       - script: python -m pip install -U pip
         displayName: Upgrade pip
-        env:
-          PIP_INDEX_URL: $(PIP_PROXY_INDEX_URL)
 
       - script: python -m pip install wheel
         displayName: Install wheel
-        env:
-          PIP_INDEX_URL: $(PIP_PROXY_INDEX_URL)
 
       - script: python -m pip install nox
         displayName: Install nox
-        env:
-          PIP_INDEX_URL: $(PIP_PROXY_INDEX_URL)
 
       - script: python -m nox --session install_bundled_libs
         displayName: Install Python dependencies
-        env:
-          PIP_INDEX_URL: $(PIP_PROXY_INDEX_URL)
+
+      - script: npm pkg set version=0.0.0
+        displayName: Use test version 0.0.0
+        condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/release/0.0.0'))
 
       - script: python ./build/update_ext_version.py --release --for-publishing
         displayName: Update build number
@@ -77,8 +74,8 @@ extends:
   parameters:
     buildSteps: ${{ parameters.buildSteps }}
     standardizedVersioning: true
-    customNPMRegistry: $(NPM_CONFIG_REGISTRY)
-    publishExtension: ${{ parameters.publishExtension }}
+    customNPMRegistry: $(AZURE_ARTIFACTS_FEED)
+    publishExtension: ${{ and(parameters.publishExtension, ne(variables['Build.SourceBranch'], 'refs/heads/release/0.0.0')) }}
     teamName: $(TeamName)
     ghCreateTag: true
     ghCreateRelease: true

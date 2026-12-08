@@ -26,11 +26,14 @@ jobs:
     if: github.repository == 'microsoft/vscode-mypy'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: microsoft/vscode-common-python-lsp/.github/actions/localization@d1877b84bb10ff7caa6bd12ab4e75498ba760790
+      - uses: microsoft/vscode-python-ci/actions/localization@f078b68e968b56e0a22d6cf803bb241a6b094994
         with:
           app-id: ${{ vars.PYTHON_LOCALIZATION_APP_ID }}
           private-key: ${{ secrets.PYTHON_LOCALIZATION_PRIVATE_KEY }}
           submodules: recursive
           source-paths: '["src", "external/vscode-common-python-lsp/typescript/src"]'
           node-version: '24.17.0'
+          npm-registry: https://registry.npmjs.org/
