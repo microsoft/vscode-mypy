@@ -1036,3 +1036,61 @@ def test_diagnostics_missing_column():
     }
 
     assert_that(actual, is_(expected))
+
+
+def test_missing_return_annotation_does_not_cover_the_function_body(tmp_path):
+    """Report the annotation without covering an independent body error."""
+    source = tmp_path / "example.py"
+    contents = (
+        "def calculate(value: int):\n"
+        "    if value:\n"
+        "        return missing_value + value\n"
+        "    return 0\n"
+    )
+    source.write_text(contents, encoding="utf-8")
+    uri = utils.as_uri(str(source))
+    workspace = utils.as_uri(str(tmp_path))
+    init = defaults.vscode_initialize_defaults()
+    init["rootPath"] = str(tmp_path)
+    init["rootUri"] = workspace
+    init["workspaceFolders"] = [{"uri": workspace, "name": "sample"}]
+    settings = init["initializationOptions"]["settings"][0]
+    settings.update(
+        args=["--strict"],
+        cwd=str(tmp_path),
+        preferDaemon=False,
+        workspace=workspace,
+    )
+
+    diagnostics = {}
+    done = Event()
+
+    def _handler(params):
+        if params["uri"] == uri and params["diagnostics"]:
+            diagnostics.update(
+                (entry["code"], entry["range"])
+                for entry in params["diagnostics"]
+                if "code" in entry
+            )
+            done.set()
+
+    with session.LspSession(cwd=tmp_path) as ls_session:
+        ls_session.initialize(init)
+        ls_session.set_notification_callback(session.PUBLISH_DIAGNOSTICS, _handler)
+        ls_session.notify_did_open(
+            {
+                "textDocument": {
+                    "uri": uri,
+                    "languageId": "python",
+                    "version": 1,
+                    "text": contents,
+                }
+            }
+        )
+        assert done.wait(TIMEOUT), "Timed out waiting for diagnostics"
+
+    assert diagnostics["name-defined"]["start"] == {"line": 2, "character": 15}
+    assert diagnostics["no-untyped-def"] == {
+        "start": {"line": 0, "character": 0},
+        "end": {"line": 1, "character": 0},
+    }

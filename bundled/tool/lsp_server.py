@@ -433,6 +433,11 @@ def _parse_output_using_regex(
         end_line = int(end_line) if end_line is not None else start_line
         end_char = int(end_char) + 1 if end_char is not None else start_char
 
+        # A missing annotation describes the definition, not the function body.
+        if code == "no-untyped-def" and end_line > start_line:
+            end_line = start_line + 1
+            end_char = utils.CHAR_OFFSET
+
         start = lsp.Position(
             line=max(start_line - utils.LINE_OFFSET, 0),
             character=start_char - utils.CHAR_OFFSET,
